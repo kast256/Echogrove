@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import (
+    require_user,
     create_access_token,
     hash_password,
     rate_limit_signup,
@@ -14,7 +15,7 @@ from app.auth import (
 )
 from app.config import settings
 from app.db import get_session
-from app.models import Base, Wallet
+from app.models import Base, Copy, Track, Wallet
 from app.schemas import (
     LoginRequest,
     SignupRequest,
@@ -108,3 +109,29 @@ async def login(
         token_type="bearer",
         expires_in=settings.jwt_expire_minutes * 60,
     )
+@router.get("/me/copies")
+async def my_copies(
+    user_id: int = Depends(require_user),
+    session: AsyncSession = Depends(get_session),
+):
+    from sqlalchemy import select as _select
+    rows = (await session.execute(
+        _select(
+            Copy.id.label("copy_id"),
+            Track.id.label("track_id"),
+            Track.title,
+            Track.artist_name,
+        )
+        .join(Track, Track.id == Copy.track_id)
+        .where(Copy.owner_id == user_id)
+        .order_by(Copy.id)
+    )).all()
+    return [
+        {
+            "copy_id": r.copy_id,
+            "track_id": r.track_id,
+            "title": r.title,
+            "artist_name": r.artist_name,
+        }
+        for r in rows
+    ]
