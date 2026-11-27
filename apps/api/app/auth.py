@@ -2,10 +2,12 @@ import logging
 import secrets
 import time
 from collections import deque
+from datetime import datetime, timedelta, timezone
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import Header, HTTPException, Request, status
+from jose import JWTError, jwt
 
 from app.config import settings
 
@@ -25,6 +27,30 @@ def verify_password(password: str, hash: str) -> bool:
         return False
     except Exception:
         return False
+
+_ALGORITHM = "HS256"
+
+def create_access_token(user_id: int) -> str:
+    now = datetime.now(timezone.utc)
+    claims = {
+        "sub": str(user_id),
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=settings.jwt_expire_minutes)).timestamp()),
+    }
+    return jwt.encode(claims, settings.jwt_secret, algorithm=_ALGORITHM)
+
+def decode_token(token: str) -> int:
+    try:
+        claims = jwt.decode(token, settings.jwt_secret, algorithms=[_ALGORITHM])
+        return int(claims["sub"])
+    except (JWTError, KeyError, ValueError):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+
+def require_user(authorization: str | None = Header(default=None)) -> int:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing bearer token")
+    token = authorization.split(" ", 1)[1].strip()
+    return decode_token(token)
 
 def require_uploader(x_api_key: str | None = Header(default=None)) -> int:
     if not x_api_key:

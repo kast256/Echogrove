@@ -9,7 +9,9 @@ class Settings(BaseSettings):
     platform_fee_bps: int = 500
     api_key: str = "CHANGE_ME"
     moderator_key: str = "CHANGE_ME_MODERATOR"
-    max_upload_bytes: int = 104_857_600  # 100 MB
+    jwt_secret: str = "CHANGE_ME_JWT"
+    jwt_expire_minutes: int = 15
+    max_upload_bytes: int = 104_857_600
 
 settings = Settings()
 

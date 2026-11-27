@@ -6,10 +6,21 @@ from sqlalchemy import BigInteger, Column, DateTime, Table, Text, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import hash_password, rate_limit_signup
+from app.auth import (
+    create_access_token,
+    hash_password,
+    rate_limit_signup,
+    verify_password,
+)
+from app.config import settings
 from app.db import get_session
 from app.models import Base, Wallet
-from app.schemas import SignupRequest, SignupResponse
+from app.schemas import (
+    LoginRequest,
+    SignupRequest,
+    SignupResponse,
+    TokenResponse,
+)
 
 log = logging.getLogger("echogrove.users")
 router = APIRouter(prefix="/users", tags=["users"])
@@ -69,3 +80,31 @@ async def signup(
 
     log.info("signup: created user_id=%s email=%s", new_id, email_norm)
     return SignupResponse(message=_GENERIC_MESSAGE)
+
+@router.post("/login", response_model=TokenResponse)
+async def login(
+    payload: LoginRequest,
+    session: AsyncSession = Depends(get_session),
+):
+    email_norm = payload.email.lower().strip()
+    row = await session.execute(
+        select(_users.c.id, _users.c.password_hash).where(_users.c.email == email_norm)
+    )
+    found = row.first()
+
+    # Always run a verify (dummy hash when user not found) so timing is constant.
+    stored_hash = found[1] if found else _DUMMY_HASH
+    password_ok = verify_password(payload.password, stored_hash)
+
+    if not found or not password_ok:
+        # Same 401 for "no such user" and "wrong password".
+        log.info("login: failed email=%s", email_norm)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+
+    user_id = int(found[0])
+    token = create_access_token(user_id)
+    return TokenResponse(
+        access_token=token,
+        token_type="bearer",
+        expires_in=settings.jwt_expire_minutes * 60,
+    )
