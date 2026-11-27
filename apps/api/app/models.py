@@ -1,0 +1,23 @@
+from datetime import datetime
+from sqlalchemy import Integer, BigInteger, DateTime, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+class Base(DeclarativeBase):
+    pass
+
+class Track(Base):
+    __tablename__ = "tracks"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    uploader_id: Mapped[int] = mapped_column(BigInteger)
+    title: Mapped[str] = mapped_column(Text)
+    artist_name: Mapped[str] = mapped_column(Text)
+    isrc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    license_scope: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)
+    master_path: Mapped[str] = mapped_column(Text)
+    preview_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    supply: Mapped[int] = mapped_column(Integer)
+    primary_price_cents: Mapped[int] = mapped_column(Integer)
+    artist_royalty_bps: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

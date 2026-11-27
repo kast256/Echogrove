@@ -1,4 +1,4 @@
-﻿-- EchoGrove seed data
+-- EchoGrove seed data
 -- Run AFTER schema.sql. Safe to re-run only on a fresh database.
 
 -- Demo artist (you). Replace the password hash with a real one from your auth layer.

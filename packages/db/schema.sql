@@ -1,4 +1,4 @@
-﻿-- EchoGrove core schema
+-- EchoGrove core schema
 -- Database: PostgreSQL 14+
 
 CREATE TABLE users (
