@@ -1,5 +1,6 @@
 from datetime import datetime
-from sqlalchemy import Integer, BigInteger, DateTime, Text
+from sqlalchemy import Integer, BigInteger, DateTime, Text, ForeignKey
+from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase):
@@ -21,3 +22,13 @@ class Track(Base):
     primary_price_cents: Mapped[int] = mapped_column(Integer)
     artist_royalty_bps: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+class RightsAttestation(Base):
+    __tablename__ = "rights_attestations"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    track_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("tracks.id", ondelete="CASCADE"))
+    terms_version: Mapped[str] = mapped_column(Text)
+    agreed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ip_address: Mapped[str | None] = mapped_column(INET, nullable=True)

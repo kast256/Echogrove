@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.routers import tracks
+from app.routers import tracks, uploads
 
 app = FastAPI(title="EchoGrove API", version="0.1.0")
 
@@ -9,3 +9,4 @@ async def health():
     return {"status": "ok"}
 
 app.include_router(tracks.router)
+app.include_router(uploads.router)
