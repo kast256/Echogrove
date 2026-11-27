@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     moderator_key: str = "CHANGE_ME_MODERATOR"
     jwt_secret: str = "CHANGE_ME_JWT"
     jwt_expire_minutes: int = 15
+    platform_user_email: str = "platform@echogrove.local"
     max_upload_bytes: int = 104_857_600
 
 settings = Settings()

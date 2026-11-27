@@ -35,5 +35,12 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int
 
+class PurchaseResponse(BaseModel):
+    transfer_id: int
+    copy_id: int
+    price_cents: int
+    platform_fee_cents: int
+    artist_credited_cents: int
+
 class ErrorResponse(BaseModel):
     detail: str

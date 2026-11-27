@@ -1,13 +1,14 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, insert, select, update
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import require_moderator
+from app.auth import require_moderator, require_user
+from app.config import settings
 from app.db import get_session
-from app.models import Copy, Track
-from app.schemas import TrackDetailResponse
+from app.models import Copy, Track, Transfer, Wallet
+from app.schemas import PurchaseResponse, TrackDetailResponse
 
 router = APIRouter(prefix="/tracks", tags=["tracks"])
 
@@ -28,6 +29,15 @@ async def _copies_count(session: AsyncSession, track_id: int) -> int:
         select(func.count()).select_from(Copy).where(Copy.track_id == track_id)
     )
     return int(result or 0)
+
+async def _platform_user_id(session: AsyncSession) -> int:
+    pid = await session.scalar(
+        text("SELECT id FROM users WHERE email = :email"),
+        {"email": settings.platform_user_email},
+    )
+    if pid is None:
+        raise HTTPException(500, "platform account not configured")
+    return int(pid)
 
 @router.get("")
 async def list_tracks(session: AsyncSession = Depends(get_session)):
@@ -84,3 +94,80 @@ async def activate_track(
 
     track = await session.get(Track, track_id)
     return _to_detail(track, await _copies_count(session, track_id))
+
+@router.post("/{track_id}/buy", response_model=PurchaseResponse, status_code=status.HTTP_201_CREATED)
+async def buy_track(
+    track_id: int,
+    buyer_id: int = Depends(require_user),
+    session: AsyncSession = Depends(get_session),
+):
+    track = await session.get(Track, track_id)
+    if track is None or track.status != "active":
+        raise HTTPException(404, "track not available for purchase")
+
+    if track.uploader_id == buyer_id:
+        raise HTTPException(403, "cannot buy your own track")
+
+    price = track.primary_price_cents
+    fee = (price * settings.platform_fee_bps) // 10000
+    artist_credit = price - fee
+
+    # Lock any available copy owned by the artist. skip_locked means a
+    # concurrent buyer's lock causes us to skip to the next copy instead of
+    # blocking, keeping throughput up under contention.
+    copy = await session.scalar(
+        select(Copy)
+        .where(Copy.track_id == track_id, Copy.owner_id == track.uploader_id)
+        .with_for_update(skip_locked=True)
+        .limit(1)
+    )
+    if copy is None:
+        await session.rollback()
+        raise HTTPException(409, "no copies available")
+
+    # Conditional debit: the WHERE clause prevents overdraw even if two
+    # requests race on the same wallet. rowcount==0 means insufficient funds.
+    debited = await session.execute(
+        update(Wallet)
+        .where(Wallet.user_id == buyer_id, Wallet.balance_cents >= price)
+        .values(balance_cents=Wallet.balance_cents - price)
+    )
+    if debited.rowcount == 0:
+        await session.rollback()
+        raise HTTPException(402, "insufficient funds")
+
+    await session.execute(
+        update(Wallet)
+        .where(Wallet.user_id == track.uploader_id)
+        .values(balance_cents=Wallet.balance_cents + artist_credit)
+    )
+
+    platform_id = await _platform_user_id(session)
+    await session.execute(
+        update(Wallet)
+        .where(Wallet.user_id == platform_id)
+        .values(balance_cents=Wallet.balance_cents + fee)
+    )
+
+    copy.owner_id = buyer_id
+    now = datetime.now(timezone.utc)
+    transfer = Transfer(
+        copy_id=copy.id,
+        from_user_id=track.uploader_id,
+        to_user_id=buyer_id,
+        price_cents=price,
+        platform_fee_cents=fee,
+        artist_royalty_cents=0,
+        kind="primary",
+        created_at=now,
+    )
+    session.add(transfer)
+    await session.commit()
+
+    return PurchaseResponse(
+        transfer_id=transfer.id,
+        copy_id=copy.id,
+        price_cents=price,
+        platform_fee_cents=fee,
+        artist_credited_cents=artist_credit,
+    )

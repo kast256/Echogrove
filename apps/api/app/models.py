@@ -47,3 +47,16 @@ class Wallet(Base):
     user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     balance_cents: Mapped[int] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+class Transfer(Base):
+    __tablename__ = "transfers"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    copy_id: Mapped[int] = mapped_column(BigInteger)
+    from_user_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    to_user_id: Mapped[int] = mapped_column(BigInteger)
+    price_cents: Mapped[int] = mapped_column(Integer)
+    platform_fee_cents: Mapped[int] = mapped_column(Integer)
+    artist_royalty_cents: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
