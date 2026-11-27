@@ -1,0 +1,17 @@
+﻿# Environment
+.env
+.env.local
+
+# Dependencies
+node_modules/
+venv/
+.venv/
+
+# Build artifacts
+dist/
+build/
+__pycache__/
+
+# Local media (dev uploads)
+uploads/
+media/
