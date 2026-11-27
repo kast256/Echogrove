@@ -85,3 +85,10 @@ CREATE TABLE claims (
                 CHECK (status IN ('open','reviewing','resolved','dismissed')),
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Wallet balance per user (integer cents).
+CREATE TABLE wallets (
+    user_id       BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    balance_cents INTEGER NOT NULL DEFAULT 0 CHECK (balance_cents >= 0),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
