@@ -1,4 +1,5 @@
 import io
+import os
 import wave
 
 from fastapi.testclient import TestClient
@@ -15,7 +16,7 @@ def _tiny_wav() -> bytes:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(8000)
-        w.writeframes(b"\x00\x00" * 800)
+        w.writeframes(os.urandom(1600))
     return buf.getvalue()
 
 def test_upload_requires_api_key():

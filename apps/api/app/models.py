@@ -32,3 +32,11 @@ class RightsAttestation(Base):
     terms_version: Mapped[str] = mapped_column(Text)
     agreed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ip_address: Mapped[str | None] = mapped_column(INET, nullable=True)
+
+class Copy(Base):
+    __tablename__ = "copies"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    track_id: Mapped[int] = mapped_column(BigInteger)
+    owner_id: Mapped[int] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
