@@ -135,3 +135,26 @@ async def my_copies(
         }
         for r in rows
     ]
+@router.get("/me")
+async def get_me(
+    user_id: int = Depends(require_user),
+    session: AsyncSession = Depends(get_session),
+):
+    # Fetch user info
+    user = (await session.execute(
+        select(_users.c.display_name, _users.c.email).where(_users.c.id == user_id)
+    )).first()
+    
+    if not user:
+        raise HTTPException(404, "User not found")
+
+    # Fetch wallet balance
+    wallet = await session.get(Wallet, user_id)
+    balance = wallet.balance_cents if wallet else 0
+
+    return {
+        "id": user_id,
+        "display_name": user[0],
+        "email": user[1],
+        "balance_cents": balance,
+    }

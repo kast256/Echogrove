@@ -94,3 +94,18 @@ export async function fetchMyCopies(token: string): Promise<OwnedCopy[]> {
 }
 
 export { API_URL };
+export type UserProfile = {
+  id: number;
+  display_name: string;
+  email: string;
+  balance_cents: number;
+};
+
+export async function fetchMe(token: string): Promise<UserProfile> {
+  const res = await fetch(`${API_URL}/users/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to fetch user profile");
+  return res.json();
+}

@@ -172,25 +172,44 @@ async def buy_track(
         platform_fee_cents=fee,
         artist_credited_cents=artist_credit,
     )
+
+@router.get("/admin/pending")
+async def list_pending_tracks(
+    _: None = Depends(require_moderator),
+    session: AsyncSession = Depends(get_session),
+):
+    result = await session.execute(
+        select(Track).where(Track.status == "pending").order_by(Track.created_at.desc())
+    )
+    tracks = result.scalars().all()
+    return [
+        {
+            "id": t.id,
+            "title": t.title,
+            "artist_name": t.artist_name,
+            "supply": t.supply,
+            "primary_price_cents": t.primary_price_cents,
+            "created_at": t.created_at,
+        }
+        for t in tracks
+    ]
 @router.get("/{track_id}/stream")
 async def stream_track(track_id: int, session: AsyncSession = Depends(get_session)):
     track = await session.get(Track, track_id)
     if track is None or track.status != "active":
         raise HTTPException(404, "track not found")
 
-    # In a real app, you'd check preview_path first, then fallback to master.
-    # For now, we just try the master_path.
     path = track.master_path
     if not path:
         raise HTTPException(404, "no audio file for this track")
         
-    # The seed data uses relative paths like 'media/masters/first-light.wav'
-    # We need to resolve it relative to apps/api
     import os
+    import mimetypes
     base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     full_path = os.path.join(base_dir, path)
     
     if not os.path.exists(full_path):
         raise HTTPException(404, "audio file not found on disk")
         
-    return FileResponse(full_path, media_type="audio/mpeg")
+    media_type, _ = mimetypes.guess_type(full_path)
+    return FileResponse(full_path, media_type=media_type or "application/octet-stream")

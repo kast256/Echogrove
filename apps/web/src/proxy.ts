@@ -11,7 +11,7 @@ export function proxy(request: NextRequest) {
     img-src 'self' blob: data:;
     font-src 'self';
     connect-src 'self' http://localhost:8000;
-    media-src 'self' blob:;
+    media-src 'self' blob: http://localhost:8000 https:;
     object-src 'none';
     base-uri 'self';
     form-action 'self';
