@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import FileResponse
 from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -171,3 +172,25 @@ async def buy_track(
         platform_fee_cents=fee,
         artist_credited_cents=artist_credit,
     )
+@router.get("/{track_id}/stream")
+async def stream_track(track_id: int, session: AsyncSession = Depends(get_session)):
+    track = await session.get(Track, track_id)
+    if track is None or track.status != "active":
+        raise HTTPException(404, "track not found")
+
+    # In a real app, you'd check preview_path first, then fallback to master.
+    # For now, we just try the master_path.
+    path = track.master_path
+    if not path:
+        raise HTTPException(404, "no audio file for this track")
+        
+    # The seed data uses relative paths like 'media/masters/first-light.wav'
+    # We need to resolve it relative to apps/api
+    import os
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    full_path = os.path.join(base_dir, path)
+    
+    if not os.path.exists(full_path):
+        raise HTTPException(404, "audio file not found on disk")
+        
+    return FileResponse(full_path, media_type="audio/mpeg")
