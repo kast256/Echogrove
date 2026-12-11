@@ -158,3 +158,27 @@ async def get_me(
         "email": user[1],
         "balance_cents": balance,
     }
+from pydantic import BaseModel
+
+class TopUpRequest(BaseModel):
+    amount_cents: int
+
+@router.post("/me/topup")
+async def top_up_wallet(
+    payload: TopUpRequest,
+    user_id: int = Depends(require_user),
+    session: AsyncSession = Depends(get_session),
+):
+    if payload.amount_cents <= 0:
+        raise HTTPException(400, "Amount must be positive")
+        
+    wallet = await session.get(Wallet, user_id)
+    if not wallet:
+        wallet = Wallet(user_id=user_id, balance_cents=payload.amount_cents, updated_at=datetime.now(timezone.utc))
+        session.add(wallet)
+    else:
+        wallet.balance_cents += payload.amount_cents
+        wallet.updated_at = datetime.now(timezone.utc)
+        
+    await session.commit()
+    return {"message": "Funds added", "new_balance": wallet.balance_cents}

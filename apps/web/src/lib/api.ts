@@ -109,3 +109,15 @@ export async function fetchMe(token: string): Promise<UserProfile> {
   if (!res.ok) throw new Error("Failed to fetch user profile");
   return res.json();
 }
+export async function topUpWallet(token: string, amountCents: number) {
+  const res = await fetch(`${API_URL}/users/me/topup`, {
+    method: "POST",
+    headers: { 
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}` 
+    },
+    body: JSON.stringify({ amount_cents: amountCents }),
+  });
+  if (!res.ok) throw new Error("Top up failed");
+  return res.json();
+}
