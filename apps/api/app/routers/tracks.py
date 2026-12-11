@@ -213,3 +213,46 @@ async def stream_track(track_id: int, session: AsyncSession = Depends(get_sessio
         
     media_type, _ = mimetypes.guess_type(full_path)
     return FileResponse(full_path, media_type=media_type or "application/octet-stream")
+from pydantic import BaseModel
+from app.models import Listing
+
+class ListingRequest(BaseModel):
+    price_cents: int
+
+@router.post("/copies/{copy_id}/list")
+async def list_copy(
+    copy_id: int,
+    payload: ListingRequest,
+    user_id: int = Depends(require_user),
+    session: AsyncSession = Depends(get_session),
+):
+    if payload.price_cents <= 0:
+        raise HTTPException(400, "Price must be greater than 0")
+
+    # Verify the user owns this copy
+    copy = await session.get(Copy, copy_id)
+    if not copy:
+        raise HTTPException(404, "Copy not found")
+    if copy.owner_id != user_id:
+        raise HTTPException(403, "You do not own this copy")
+
+    # Check if already listed
+    existing = await session.scalar(
+        select(Listing).where(Listing.copy_id == copy_id, Listing.status == "active")
+    )
+    if existing:
+        raise HTTPException(409, "Copy is already listed")
+
+    # Create the listing
+    from datetime import datetime, timezone
+    listing = Listing(
+        copy_id=copy_id,
+        seller_id=user_id,
+        price_cents=payload.price_cents,
+        status="active",
+        created_at=datetime.now(timezone.utc)
+    )
+    session.add(listing)
+    await session.commit()
+
+    return {"message": "Listed for sale", "listing_id": listing.id}

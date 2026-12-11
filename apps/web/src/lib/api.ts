@@ -35,6 +35,13 @@ export type OwnedCopy = {
   artist_name: string;
 };
 
+export type UserProfile = {
+  id: number;
+  display_name: string;
+  email: string;
+  balance_cents: number;
+};
+
 export async function fetchTracks(): Promise<Track[]> {
   const res = await fetch(`${API_URL}/tracks`, { cache: "no-store" });
   if (!res.ok) throw new Error(`fetchTracks failed: ${res.status}`);
@@ -93,14 +100,6 @@ export async function fetchMyCopies(token: string): Promise<OwnedCopy[]> {
   return res.json();
 }
 
-export { API_URL };
-export type UserProfile = {
-  id: number;
-  display_name: string;
-  email: string;
-  balance_cents: number;
-};
-
 export async function fetchMe(token: string): Promise<UserProfile> {
   const res = await fetch(`${API_URL}/users/me`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -109,6 +108,7 @@ export async function fetchMe(token: string): Promise<UserProfile> {
   if (!res.ok) throw new Error("Failed to fetch user profile");
   return res.json();
 }
+
 export async function topUpWallet(token: string, amountCents: number) {
   const res = await fetch(`${API_URL}/users/me/topup`, {
     method: "POST",
@@ -121,3 +121,21 @@ export async function topUpWallet(token: string, amountCents: number) {
   if (!res.ok) throw new Error("Top up failed");
   return res.json();
 }
+
+export async function listCopyForSale(token: string, copyId: number, priceCents: number) {
+  const res = await fetch(`${API_URL}/tracks/copies/${copyId}/list`, {
+    method: "POST",
+    headers: { 
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}` 
+    },
+    body: JSON.stringify({ price_cents: priceCents }),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ detail: "Failed to list" }));
+    throw new Error(error.detail);
+  }
+  return res.json();
+}
+
+export { API_URL };
